@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>MyEAN - Escáner MediaMarkt</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #FFFFFF; color: #111111; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100dvh; }
+
+  .header { background: #000000; color: #FFFFFF; flex-shrink: 0; }
+  .topbar { display: flex; align-items: center; height: 56px; padding: 0 8px; }
+  .icon-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: inherit; cursor: pointer; }
+  .store-title { flex: 1; font-size: 15px; font-weight: 700; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .greeting-row { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 28px 20px; }
+  .greeting-text { font-size: 26px; font-weight: 700; }
+
+  .content { flex: 1; position: relative; overflow-y: auto; background: #FFFFFF; }
+  .home-screen { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; }
+  .home-screen h2 { font-size: 24px; color: #222222; margin-top: 16px; }
+  .home-screen p { font-size: 15px; color: #777777; margin-top: 8px; }
+
+  .subpage { display: none; flex-direction: column; height: 100%; }
+  .subpage.active { display: flex; }
+  .sub-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #F5F5F5; font-size: 18px; font-weight: 700; }
+  .btn-danger { background: none; border: none; color: #D32F2F; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .sub-body { flex: 1; padding: 20px; overflow-y: auto; }
+  .notes-area { width: 100%; height: 100%; border: none; outline: none; resize: none; font-size: 16px; font-family: inherit; }
+
+  .hist-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #E5E5E5; gap: 12px; }
+  .hist-info { flex: 1; cursor: pointer; }
+  .hist-code { font-size: 16px; font-weight: 700; color: #111111; }
+  .hist-date { font-size: 12px; color: #777777; margin-top: 3px; }
+  .btn-copy { background: #EEEEEE; border: none; padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 4px; cursor: pointer; }
+
+  .store-card { background: #F8F8F8; padding: 16px; border-radius: 8px; }
+  .store-card-row { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; }
+  .store-input { width: 100%; padding: 12px; margin-top: 16px; border: 1px solid #CCCCCC; border-radius: 6px; font-size: 15px; }
+  .btn-primary { width: 100%; margin-top: 12px; padding: 12px; background: #E30613; color: #FFFFFF; border: none; border-radius: 6px; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+  .bottom-nav { display: flex; height: 62px; border-top: 1px solid #DDDDDD; background: #FFFFFF; flex-shrink: 0; }
+  .nav-item { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; background: none; border: none; color: #111111; cursor: pointer; }
+  .nav-item.active { color: #E30613; }
+  .nav-item.active::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #E30613; }
+
+  .fab { position: fixed; right: 16px; bottom: 78px; width: 58px; height: 58px; border-radius: 50%; background: #333333; color: #FFFFFF; border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; }
+
+  .scanner-modal { display: none; position: fixed; inset: 0; background: #000000; z-index: 50; flex-direction: column; }
+  .scanner-modal.active { display: flex; }
+  .scanner-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; color: #FFFFFF; background: rgba(0,0,0,0.8); z-index: 2; }
+  .scanner-view { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #native-video { width: 100%; height: 100%; object-fit: cover; display: none; }
+  #qr-reader { width: 100%; }
+  .scan-guide { position: absolute; width: 260px; height: 150px; border: 2px solid #E30613; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none; }
+  .scanner-hint { position: absolute; bottom: 32px; left: 16px; right: 16px; text-align: center; color: #FFFFFF; font-size: 14px; background: rgba(0,0,0,0.65); padding: 10px; border-radius: 8px; }
+
+  .scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 30; }
+  .scrim.active { display: block; }
+  .drawer { position: fixed; top: 0; bottom: 0; left: 0; width: 290px; background: #FFFFFF; z-index: 40; transform: translateX(-100%); transition: transform 0.2s ease; display: flex; flex-direction: column; }
+  .drawer.active { transform: translateX(0); }
+  .drawer-head { height: 60px; background: #E00000; color: #FFFFFF; display: flex; align-items: center; padding: 0 12px; gap: 10px; font-size: 17px; font-weight: 700; }
+  .drawer-item { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid #E5E5E5; font-size: 14px; font-weight: 500; cursor: pointer; }
+
+  .toast { position: fixed; bottom: 150px; left: 50%; transform: translateX(-50%); background: #222222; color: #FFFFFF; padding: 10px 18px; border-radius: 20px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 60; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <div class="topbar">
+      <button class="icon-btn" onclick="toggleDrawer(true)" aria-label="Menú">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="store-title" id="storeTitle" onclick="openPage('store')">Mediamarkt Alicante - Alicante</div>
+      <button class="icon-btn" onclick="searchCode('0828132966571')" aria-label="Prueba">
+        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M5 7l-3 6h6l-3-6zm14 0l-3 6h6l-3-6z"/></svg>
+      </button>
+    </div>
+    <div class="greeting-row">
+      <div class="greeting-text" id="greetingText">Buenos días</div>
+      <div id="greetingIcon"></div>
+    </div>
+  </header>
+
+  <main class="content">
+    <section id="page-home" class="home-screen">
+      <svg width="72" height="72" fill="none" stroke="#C8C8C8" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
+      </svg>
+      <h2>Empieza a escanear</h2>
+      <p>Pulsa el botón y apunta al código de barras</p>
+    </section>
+
+    <section id="page-store" class="subpage">
+      <div class="sub-header"><span>Tienda seleccionada</span></div>
+      <div class="sub-body">
+        <div class="store-card">
+          <div class="store-card-row">
+            <svg width="24" height="24" fill="none" stroke="#E30613" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span id="storeCardName">Mediamarkt Alicante - Alicante</span>
+          </div>
+          <p style="font-size:14px; color:#555; margin-top:12px;">Tienda activa para referencia rápida en tus consultas.</p>
+        </div>
+        <input type="text" id="storeInput" class="store-input" placeholder="Ej: MediaMarkt Alicante - Elche">
+        <button class="btn-primary" onclick="saveStore()">Guardar tienda</button>
+      </div>
+    </section>
+
+    <section id="page-history" class="subpage">
+      <div class="sub-header">
+        <span>Historial de escaneos</span>
+        <button class="btn-danger" onclick="clearHistory()">Borrar</button>
+      </div>
+      <div id="historyList" style="flex:1; overflow-y:auto;"></div>
+    </section>
+
+    <section id="page-notes" class="subpage">
+      <div class="sub-header">
+        <span>Notas</span>
+        <button class="btn-danger" onclick="clearNotes()">Borrar</button>
+      </div>
+      <div class="sub-body">
+        <textarea id="notesBox" class="notes-area" placeholder="Escribe aquí tus notas, códigos pendientes..."></textarea>
+      </div>
+    </section>
+
+    <section id="page-about" class="subpage">
+      <div class="sub-header"><span>Notas de la versión</span></div>
+      <div class="sub-body">
+        <p style="font-size:16px;">Exclusividad de Vicen (Informática) — Versión Web Multiplataforma (Android / iOS)</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item" id="nav-about" onclick="openPage('about')" aria-label="Versión">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </button>
+    <button class="nav-item" onclick="promptManualCode()" aria-label="Buscar código">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+    </button>
+    <button class="nav-item active" id="nav-home" onclick="openPage('home')" aria-label="Inicio">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </button>
+    <button class="nav-item" id="nav-notes" onclick="openPage('notes')" aria-label="Notas">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
+    </button>
+    <button class="nav-item" id="nav-history" onclick="openPage('history')" aria-label="Historial">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    </button>
+  </nav>
+</div>
+
+<button class="fab" onclick="startScanner()" aria-label="Escanear">
+  <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
+  </svg>
+</button>
+
+<div class="scanner-modal" id="scannerModal">
+  <div class="scanner-top">
+    <span style="font-weight:700;">Apunta al código de barras</span>
+    <button class="icon-btn" style="color:#FFF;" onclick="stopScanner()">✕</button>
+  </div>
+  <div class="scanner-view">
+    <video id="native-video" playsinline muted></video>
+    <div id="qr-reader"></div>
+    <div class="scan-guide" id="scanGuide"></div>
+    <div class="scanner-hint">Compatible con EAN-13, EAN-8 y UPC-A</div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" onclick="toggleDrawer(false)"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <button class="icon-btn" style="color:#FFF;" onclick="toggleDrawer(false)">✕</button>
+    <span>Ajustes</span>
+  </div>
+  <div class="drawer-item" onclick="toggleDrawer(false); openPage('store')"><span>Seleccionar tienda</span><span>›</span></div>
+  <div class="drawer-item" onclick="toggleDrawer(false); openPage('history')"><span>Historial de escaneos</span><span>›</span></div>
+  <div class="drawer-item" onclick="toggleDrawer(false); openPage('notes')"><span>Mis Notas</span><span>›</span></div>
+  <div class="drawer-item" onclick="toggleDrawer(false); openPage('about')"><span>Notas de la versión</span><span>›</span></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const BASE_URL = "https://www.mediamarkt.es/es/search.html?query=";
+  let nativeStream = null;
+  let scanInterval = null;
+  let html5Scanner = null;
+
+  function initGreeting() {
+    const h = new Date().getHours();
+    const textEl = document.getElementById("greetingText");
+    const iconEl = document.getElementById("greetingIcon");
+    const sunSvg = `<svg width="30" height="30" viewBox="0 0 24 24" fill="#FFA726"><circle cx="12" cy="12" r="5"/><path stroke="#FFA726" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+    const moonSvg = `<svg width="30" height="30" viewBox="0 0 24 24" fill="#9C6ADE"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+
+    if (h >= 6 && h <= 12) {
+      textEl.textContent = "Buenos días";
+      iconEl.innerHTML = sunSvg;
+    } else if (h >= 13 && h <= 20) {
+      textEl.textContent = "Buenas tardes";
+      iconEl.innerHTML = sunSvg;
+    } else {
+      textEl.textContent = "Buenas noches";
+      iconEl.innerHTML = moonSvg;
+    }
+  }
+
+  function openPage(name) {
+    document.getElementById("page-home").style.display = name === "home" ? "flex" : "none";
+    ["store", "history", "notes", "about"].forEach(p => {
+      document.getElementById("page-" + p).classList.toggle("active", p === name);
+    });
+    document.querySelectorAll(".nav-item").forEach(btn => btn.classList.remove("active"));
+    const activeBtn = document.getElementById("nav-" + name);
+    if (activeBtn) activeBtn.classList.add("active");
+    if (name === "history") renderHistory();
+  }
+
+  function toggleDrawer(open) {
+    document.getElementById("drawer").classList.toggle("active", open);
+    document.getElementById("scrim").classList.toggle("active", open);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  function loadStore() {
+    const saved = localStorage.getItem("myean_store") || "Mediamarkt Alicante - Alicante";
+    document.getElementById("storeTitle").textContent = saved;
+    document.getElementById("storeCardName").textContent = saved;
+  }
+
+  function saveStore() {
+    let val = document.getElementById("storeInput").value.trim();
+    if (!val) return;
+    if (!val.toLowerCase().startsWith("mediamarkt")) val = "Mediamarkt " + val;
+    localStorage.setItem("myean_store", val);
+    document.getElementById("storeInput").value = "";
+    loadStore();
+    showToast("Tienda actualizada");
+  }
+
+  const notesBox = document.getElementById("notesBox");
+  notesBox.value = localStorage.getItem("myean_notes") || "";
+  notesBox.addEventListener("input", () => localStorage.setItem("myean_notes", notesBox.value));
+  function clearNotes() {
+    notesBox.value = "";
+    localStorage.removeItem("myean_notes");
+    showToast("Notas borradas");
+  }
+
+  function saveHistory(code) {
+    let list = JSON.parse(localStorage.getItem("myean_hist") || "[]");
+    list = list.filter(item => item.code !== code);
+    list.unshift({ code, date: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+    localStorage.setItem("myean_hist", JSON.stringify(list.slice(0, 25)));
+  }
+
+  function renderHistory() {
+    const list = JSON.parse(localStorage.getItem("myean_hist") || "[]");
+    const container = document.getElementById("historyList");
+    if (!list.length) {
+      container.innerHTML = `<p style="text-align:center; color:#777; margin-top:48px;">Aún no hay productos escaneados</p>`;
+      return;
+    }
+    container.innerHTML = list.map(item => {
+      const label = item.code.length < 8 ? "Art." : "EAN";
+      return `
+        <div class="hist-item">
+          <div class="hist-info" onclick="searchCode('${item.code}')">
+            <div class="hist-code">${label}: ${item.code}</div>
+            <div class="hist-date">Escaneado a las ${item.date} · Toca para abrir</div>
+          </div>
+          <button class="btn-copy" onclick="copyCode('${item.code}')">Copiar</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function clearHistory() {
+    localStorage.removeItem("myean_hist");
+    renderHistory();
+    showToast("Historial borrado");
+  }
+
+  function copyCode(code) {
+    navigator.clipboard?.writeText(code);
+    showToast("Copiado: " + code);
+  }
+
+  function searchCode(raw) {
+    const code = (raw || "").replace(/[^0-9A-Za-z-]/g, "").trim();
+    if (!code) return;
+    saveHistory(code);
+    window.open(BASE_URL + encodeURIComponent(code), "_blank");
+  }
+
+  function promptManualCode() {
+    const code = prompt("Introduce el EAN o código de artículo:");
+    if (code) searchCode(code);
+  }
+
+  async function startScanner() {
+    const modal = document.getElementById("scannerModal");
+    modal.classList.add("active");
+
+    if ("BarcodeDetector" in window) {
+      try {
+        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] });
+        const video = document.getElementById("native-video");
+        document.getElementById("qr-reader").style.display = "none";
+        document.getElementById("scanGuide").style.display = "block";
+        video.style.display = "block";
+
+        nativeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        video.srcObject = nativeStream;
+        await video.play();
+
+        scanInterval = setInterval(async () => {
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            const barcodes = await detector.detect(video);
+            if (barcodes.length > 0) {
+              const code = barcodes[0].rawValue;
+              stopScanner();
+              searchCode(code);
+            }
+          }
+        }, 200);
+        return;
+      } catch (e) {}
+    }
+
+    document.getElementById("native-video").style.display = "none";
+    document.getElementById("scanGuide").style.display = "none";
+    document.getElementById("qr-reader").style.display = "block";
+
+    html5Scanner = new Html5Qrcode("qr-reader");
+    html5Scanner.start(
+      { facingMode: "environment" },
+      { fps: 12, qrbox: { width: 260, height: 140 } },
+      (decodedText) => {
+        stopScanner();
+        searchCode(decodedText);
+      }
+    ).catch(() => {
+      stopScanner();
+      alert("No se pudo acceder a la cámara. Asegúrate de abrir la web mediante HTTPS y conceder permisos.");
+    });
+  }
+
+  function stopScanner() {
+    document.getElementById("scannerModal").classList.remove("active");
+    if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+    if (nativeStream) { nativeStream.getTracks().forEach(t => t.stop()); nativeStream = null; }
+    if (html5Scanner) {
+      html5Scanner.stop().catch(() => {}).finally(() => { html5Scanner = null; });
+    }
+  }
+
+  initGreeting();
+  loadStore();
+</script>
+</body>
+</html>
