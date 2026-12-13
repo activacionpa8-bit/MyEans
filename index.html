@@ -181,6 +181,14 @@ function showHistory(){
     const b=$('#hclr');if(b)b.onclick=()=>{ls.r('hist');toast('Historial borrado');home()};
   });
 }
+/* Una sola pestaña reutilizable para MediaMarkt */
+function openMM(code){
+  const url=BASE+encodeURIComponent(code);
+  const w=window.open(url,'myean_mm');
+  if(!w){toast('Permite las ventanas emergentes para abrir MediaMarkt');return false}
+  try{w.focus()}catch(e){}
+  return true;
+}
 function result(code,save=true){
   if(save)saveHistory(code);
   show('web',`<div class="res"><div class="prod" style="text-align:center"><div style="font-size:13px;color:#777">Producto escaneado</div><div style="font-size:24px;font-weight:700;color:#111;margin:6px 0 2px">${label(code)}: ${esc(code)}</div><div class="code" id="cp" style="border-top:0;margin-top:0;font-size:13px;font-weight:400;color:#777">Toca aquí para copiar el código ⧉</div></div><button class="go" id="open" style="border:0;width:100%;margin-top:14px;cursor:pointer;font-size:17px;padding:16px">Abrir en MediaMarkt ↗</button></div>`,()=>{
