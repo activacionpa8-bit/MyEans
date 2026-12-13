@@ -67,7 +67,6 @@ textarea{flex:1;width:100%;border:0;outline:0;resize:none;font:16px Roboto,syste
 .di span{flex:1;margin-left:17px;font-size:13.5px;font-weight:500}
 .di .ch{width:9.6px;height:16px;color:#777}
 .dv{height:1px;background:#cfcfcf;margin:0 15px}
-.warn0{background:#fff6e5;border:1px solid #f1d39a;border-radius:8px;padding:12px;font-size:14px;color:#444;margin-top:14px}
 #modal{position:absolute;inset:0;background:#0008;z-index:30;display:none;align-items:center;justify-content:center;padding:24px}
 #modal .box{background:#fff;border-radius:4px;width:100%;padding:20px 20px 8px;box-shadow:0 6px 24px #0006}
 #modal h3{margin:0 0 12px;font-size:20px;font-weight:500}
@@ -137,8 +136,6 @@ $('#store_title').textContent=store;
  $('#greeting').textContent=t;fill($('#greeting_icon'),i)})();
 
 document.querySelectorAll('svg[data-i]').forEach(e=>fill(e,e.dataset.i));
-let PROXY=(ls.g('proxy','')||'').replace(/\/+$/,'');
-try{const q=new URLSearchParams(location.search).get('proxy');if(q){ls.s('proxy',q);PROXY=q.replace(/\/+$/,'');history.replaceState(null,'',location.pathname)}}catch(e){}
 /* Vistas */
 const content=$('#content');
 let view='home';
@@ -168,9 +165,6 @@ function openNotes(){
     $('#nclr').onclick=()=>{t.value='';ls.r('notes');toast('Notas borradas')};
   });
 }
-function showNoResults(code){
-  show('sub',`<div class="center">${svg('search','big')}<h1>Sin resultados</h1><p>Este artículo solo está disponible en tienda o no hay existencias.\n\nRevisa si el código es erróneo.</p>${code?`<p style="font-weight:700;color:#111;font-size:16px;margin-top:18px">${label(code)}: ${esc(code)}</p>`:''}</div>`);
-}
 function saveHistory(code){
   let l=ls.g('hist','').split('\n').filter(x=>x.trim()&&x.split('|')[1]!==code);
   l.unshift(new Date().toLocaleString('es-ES')+'|'+code);
@@ -180,45 +174,20 @@ function showHistory(){
   const list=ls.g('hist','').split('\n').filter(x=>x.trim().includes('|'));
   let body;
   if(!list.length)body='<div style="text-align:center;color:#777;font-size:16px;padding-top:48px">Aún no hay productos escaneados</div>';
-  else body='<div class="scroll">'+list.map((x,i)=>{const [d,c,t]=x.split('|');return `<div class="hrow" data-c="${esc(c)}"><div class="info"><div class="n">${esc(t||d)}</div><div class="e">${label(c)}: ${esc(c)}</div></div><div class="copy" data-copy="${esc(c)}">Copiar</div></div>`}).join('')+'</div>';
+  else body='<div class="scroll">'+list.map((x,i)=>{const [d,c]=x.split('|');return `<div class="hrow" data-c="${esc(c)}"><div class="info"><div class="n">${esc(d)}</div><div class="e">${label(c)}: ${esc(c)}</div></div><div class="copy" data-copy="${esc(c)}">Copiar</div></div>`}).join('')+'</div>';
   show('sub',`<div class="page">${pageHeader('Historial de escaneos',list.length?'<span class="del" id="hclr">Borrar</span>':'')}${body}</div>`,()=>{
     document.querySelectorAll('.hrow').forEach(r=>r.onclick=e=>{if(e.target.dataset.copy){copy(e.target.dataset.copy,label(e.target.dataset.copy));return}result(r.dataset.c,false)});
     const b=$('#hclr');if(b)b.onclick=()=>{ls.r('hist');toast('Historial borrado');home()};
   });
 }
-/* Resultado: MediaMarkt dentro de la página, a través del servidor intermedio */
-function setHistTitle(code,t){
-  const l=ls.g('hist','').split('\n').map(x=>{const q=x.split('|');return q[1]===code?q[0]+'|'+code+'|'+String(t).replace(/\|/g,' '):x});
-  ls.s('hist',l.join('\n'));
-}
-/* Una sola pestaña/ventana reutilizable para MediaMarkt */
-function openMM(code){
-  const url=BASE+encodeURIComponent(code);
-  const w=window.open(url,'myean_mm');
-  if(!w){toast('Permite las ventanas emergentes para abrir MediaMarkt');return false}
-  try{w.focus()}catch(e){}
-  return true;
-}
 function result(code,save=true){
   if(save)saveHistory(code);
-  if(PROXY){
-    show('web',`<div style="position:relative;flex:1;display:flex"><div class="center" style="position:absolute;inset:0;color:#777">Cargando…</div><iframe id="wf" src="${PROXY}/?q=${encodeURIComponent(code)}" allow="clipboard-write" style="position:relative;flex:1;width:100%;border:0;background:transparent"></iframe></div>`);
-    return;
-  }
-  show('web',`<div class="res"><div class="prod" style="text-align:center"><div style="font-size:13px;color:#777">Producto escaneado</div><div style="font-size:24px;font-weight:700;color:#111;margin:6px 0 2px">${label(code)}: ${esc(code)}</div><div class="code" id="cp" style="border-top:0;margin-top:0;font-size:13px;font-weight:400;color:#777">Toca aquí para copiar el código ⧉</div></div><button class="go" id="open" style="border:0;width:100%;margin-top:14px;cursor:pointer;font-size:17px;padding:16px">Abrir en MediaMarkt ↗</button><button class="sm" id="nores">¿Sin resultados?</button></div>`,()=>{
-    $('#cp').onclick=()=>copy(code,label(code));$('#nores').onclick=()=>showNoResults(code);$('#open').onclick=()=>openMM(code);
+  show('web',`<div class="res"><div class="prod" style="text-align:center"><div style="font-size:13px;color:#777">Producto escaneado</div><div style="font-size:24px;font-weight:700;color:#111;margin:6px 0 2px">${label(code)}: ${esc(code)}</div><div class="code" id="cp" style="border-top:0;margin-top:0;font-size:13px;font-weight:400;color:#777">Toca aquí para copiar el código ⧉</div></div><button class="go" id="open" style="border:0;width:100%;margin-top:14px;cursor:pointer;font-size:17px;padding:16px">Abrir en MediaMarkt ↗</button></div>`,()=>{
+    $('#cp').onclick=()=>copy(code,label(code));$('#open').onclick=()=>openMM(code);
   });
   /* Si el navegador lo permite (hay un toque reciente), se abre solo */
   if(navigator.userActivation&&navigator.userActivation.isActive)openMM(code);
 }
-window.addEventListener('message',e=>{
-  if(!PROXY)return;let o;try{o=new URL(PROXY).origin}catch(x){return}
-  if(e.origin!==o)return;const d=e.data;if(!d||!d.myean)return;
-  if(d.t==='noresults'&&view==='web')showNoResults(d.code);
-  else if(d.t==='product'&&d.title)setHistTitle(d.code,d.title+(d.price?' — '+d.price:''));
-  else if(d.t==='error')toast('MediaMarkt no respondió desde el servidor ('+d.status+')');
-});
-
 /* Búsqueda por código (diálogo) */
 function searchByNumber(){
   const m=$('#modal'),i=$('#mi');m.style.display='flex';i.value='';setTimeout(()=>i.focus(),50);
