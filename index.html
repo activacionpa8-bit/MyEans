@@ -67,6 +67,8 @@ textarea{flex:1;width:100%;border:0;outline:0;resize:none;font:16px Roboto,syste
 .di span{flex:1;margin-left:17px;font-size:13.5px;font-weight:500}
 .di .ch{width:9.6px;height:16px;color:#777}
 .dv{height:1px;background:#cfcfcf;margin:0 15px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:7px 0;border-bottom:1px solid #eee}.kv span{color:#777}.kv b{color:#111;text-align:right}
+.warn0{background:#fff6e5;border:1px solid #f1d39a;border-radius:8px;padding:12px;font-size:14px;color:#444}
 #wv{position:absolute;inset:0;background:#fff;z-index:25;display:none;flex-direction:column}
 #wv .wb{display:flex;align-items:center;background:#000;color:#fff;padding:calc(6px + env(safe-area-inset-top)) 6px 6px;gap:6px}
 #wv .wb .ib{width:44px;height:44px;padding:10px}
@@ -181,7 +183,7 @@ function showNoResults(code){
   show('sub',`<div class="center">${svg('search','big')}<h1>Sin resultados</h1><p>Este artículo solo está disponible en tienda o no hay existencias.\n\nRevisa si el código es erróneo.</p>${code?`<p style="font-weight:700;color:#111;font-size:16px;margin-top:18px">${label(code)}: ${esc(code)}</p>`:''}</div>`);
 }
 function saveHistory(code){
-  let l=ls.g('hist','').split('\n').filter(x=>x.trim()&&!x.endsWith('|'+code));
+  let l=ls.g('hist','').split('\n').filter(x=>x.trim()&&x.split('|')[1]!==code);
   l.unshift(new Date().toLocaleString('es-ES')+'|'+code);
   ls.s('hist',l.slice(0,20).join('\n'));
 }
@@ -189,7 +191,7 @@ function showHistory(){
   const list=ls.g('hist','').split('\n').filter(x=>x.trim().includes('|'));
   let body;
   if(!list.length)body='<div style="text-align:center;color:#777;font-size:16px;padding-top:48px">Aún no hay productos escaneados</div>';
-  else body='<div class="scroll">'+list.map((x,i)=>{const [d,c]=x.split('|');return `<div class="hrow" data-c="${esc(c)}"><div class="info"><div class="n">${esc(d)}</div><div class="e">${label(c)}: ${esc(c)}</div></div><div class="copy" data-copy="${esc(c)}">Copiar</div></div>`}).join('')+'</div>';
+  else body='<div class="scroll">'+list.map((x,i)=>{const [d,c,t]=x.split('|');return `<div class="hrow" data-c="${esc(c)}"><div class="info"><div class="n">${esc(t||d)}</div><div class="e">${label(c)}: ${esc(c)}</div></div><div class="copy" data-copy="${esc(c)}">Copiar</div></div>`}).join('')+'</div>';
   show('sub',`<div class="page">${pageHeader('Historial de escaneos',list.length?'<span class="del" id="hclr">Borrar</span>':'')}${body}</div>`,()=>{
     document.querySelectorAll('.hrow').forEach(r=>r.onclick=e=>{if(e.target.dataset.copy){copy(e.target.dataset.copy,label(e.target.dataset.copy));return}result(r.dataset.c,false)});
     const b=$('#hclr');if(b)b.onclick=()=>{ls.r('hist');toast('Historial borrado');home()};
@@ -209,12 +211,46 @@ function openWeb(code){
 }
 function closeWeb(){wvOpen=false;clearTimeout(wvTimer);$('#wv').style.display='none';$('#wvF').src='about:blank'}
 $('#wvBack').onclick=()=>{if(wvOpen)history.back()};
+const API='https://api.upcitemdb.com/prod/trial/lookup?upc=';
+async function lookup(code){
+  const k='p_'+code,c=ls.g(k,'');
+  if(c){try{return JSON.parse(c)}catch(e){}}
+  const r=await fetch(API+encodeURIComponent(code));
+  if(r.status===429)throw new Error('limit');
+  const j=await r.json();
+  const it=j&&j.items&&j.items[0];
+  const o=it?{title:it.title,brand:it.brand,model:it.model,cat:it.category,desc:it.description,img:(it.images||[]).map(x=>String(x).replace(/^http:/,'https:')).find(x=>/^https:/.test(x)),lo:it.lowest_recorded_price,hi:it.highest_recorded_price}:{none:true};
+  ls.s(k,JSON.stringify(o));return o;
+}
+function setHistTitle(code,t){
+  const l=ls.g('hist','').split('\n').map(x=>{const q=x.split('|');return q[1]===code?q[0]+'|'+code+'|'+String(t).replace(/\|/g,' '):x});
+  ls.s('hist',l.join('\n'));
+}
+function infoHTML(o){
+  if(o.none)return '<div class="warn0">No hay datos de este código en la base de datos de productos. Puedes verlo directamente en MediaMarkt.</div>';
+  const rows=[];
+  if(o.brand)rows.push(['Marca',o.brand]);if(o.model)rows.push(['Modelo',o.model]);if(o.cat)rows.push(['Categoría',o.cat]);
+  if(o.lo||o.hi)rows.push(['Precio orientativo',[o.lo,o.hi].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' – ')]);
+  return (o.img?`<div style="text-align:center;margin:4px 0 12px"><img src="${esc(o.img)}" alt="" style="max-width:100%;max-height:170px;object-fit:contain" onerror="this.style.display='none'"></div>`:'')+
+   `<div style="font-size:17px;font-weight:700;color:#111">${esc(o.title||'')}</div>`+
+   rows.map(r=>`<div class="kv"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')+
+   (o.desc?`<div style="font-size:13px;color:#555;margin-top:10px;line-height:1.4">${esc(String(o.desc).slice(0,400))}${o.desc.length>400?'…':''}</div>`:'');
+}
+let resTok=0;
 function result(code,save=true){
   if(save)saveHistory(code);
-  show('web',`<div class="res"><div class="prod"><div style="font-size:13px;color:#777">Búsqueda en MediaMarkt</div><div style="font-size:18px;font-weight:700;color:#111;margin-top:4px">${label(code)}: ${esc(code)}</div><div class="code" id="cp">${label(code)}: ${esc(code)}  ⧉</div></div><button class="go" id="again" style="border:0;width:100%;margin-top:14px;cursor:pointer">Ver en MediaMarkt  ›</button><button class="sm" id="nores">¿Sin resultados?</button></div>`,()=>{
+  const tok=++resTok;
+  show('web',`<div class="res scroll"><div class="prod"><div id="info" style="color:#777;font-size:14px">Buscando información del producto…</div><div class="code" id="cp">${label(code)}: ${esc(code)}  ⧉</div></div><button class="go" id="again" style="border:0;width:100%;margin-top:14px;cursor:pointer">Ver en MediaMarkt  ›</button><button class="sm" id="nores">¿Sin resultados?</button></div>`,()=>{
     $('#cp').onclick=()=>copy(code,label(code));$('#nores').onclick=()=>showNoResults(code);$('#again').onclick=()=>openWeb(code);
   });
-  openWeb(code);
+  lookup(code).then(o=>{
+    if(tok!==resTok||view!=='web'||!$('#info'))return;
+    $('#info').removeAttribute('style');$('#info').innerHTML=infoHTML(o);
+    if(o.title)setHistTitle(code,o.title);
+  }).catch(e=>{
+    if(tok!==resTok||view!=='web'||!$('#info'))return;
+    $('#info').innerHTML='<div class="warn0">'+(e.message==='limit'?'Se alcanzó el límite diario de consultas de información.':'No se pudo obtener la información del producto.')+' Puedes verlo directamente en MediaMarkt.</div>';
+  });
 }
 
 /* Búsqueda por código (diálogo) */
