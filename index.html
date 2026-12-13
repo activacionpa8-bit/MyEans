@@ -1,382 +1,257 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta charset="utf-8">
+<title>MyEan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>MyEAN - Escáner MediaMarkt</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<link rel="icon" href="me.png">
+<link rel="apple-touch-icon" href="me.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #FFFFFF; color: #111111; overflow: hidden; }
-  .app { display: flex; flex-direction: column; height: 100dvh; }
-
-  .header { background: #000000; color: #FFFFFF; flex-shrink: 0; }
-  .topbar { display: flex; align-items: center; height: 56px; padding: 0 8px; }
-  .icon-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: inherit; cursor: pointer; }
-  .store-title { flex: 1; font-size: 15px; font-weight: 700; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-  .greeting-row { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 28px 20px; }
-  .greeting-text { font-size: 26px; font-weight: 700; }
-
-  .content { flex: 1; position: relative; overflow-y: auto; background: #FFFFFF; }
-  .home-screen { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; }
-  .home-screen h2 { font-size: 24px; color: #222222; margin-top: 16px; }
-  .home-screen p { font-size: 15px; color: #777777; margin-top: 8px; }
-
-  .subpage { display: none; flex-direction: column; height: 100%; }
-  .subpage.active { display: flex; }
-  .sub-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #F5F5F5; font-size: 18px; font-weight: 700; }
-  .btn-danger { background: none; border: none; color: #D32F2F; font-size: 14px; font-weight: 700; cursor: pointer; }
-  .sub-body { flex: 1; padding: 20px; overflow-y: auto; }
-  .notes-area { width: 100%; height: 100%; border: none; outline: none; resize: none; font-size: 16px; font-family: inherit; }
-
-  .hist-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #E5E5E5; gap: 12px; }
-  .hist-info { flex: 1; cursor: pointer; }
-  .hist-code { font-size: 16px; font-weight: 700; color: #111111; }
-  .hist-date { font-size: 12px; color: #777777; margin-top: 3px; }
-  .btn-copy { background: #EEEEEE; border: none; padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 4px; cursor: pointer; }
-
-  .store-card { background: #F8F8F8; padding: 16px; border-radius: 8px; }
-  .store-card-row { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; }
-  .store-input { width: 100%; padding: 12px; margin-top: 16px; border: 1px solid #CCCCCC; border-radius: 6px; font-size: 15px; }
-  .btn-primary { width: 100%; margin-top: 12px; padding: 12px; background: #E30613; color: #FFFFFF; border: none; border-radius: 6px; font-size: 15px; font-weight: 700; cursor: pointer; }
-
-  .bottom-nav { display: flex; height: 62px; border-top: 1px solid #DDDDDD; background: #FFFFFF; flex-shrink: 0; }
-  .nav-item { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; background: none; border: none; color: #111111; cursor: pointer; }
-  .nav-item.active { color: #E30613; }
-  .nav-item.active::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #E30613; }
-
-  .fab { position: fixed; right: 16px; bottom: 78px; width: 58px; height: 58px; border-radius: 50%; background: #333333; color: #FFFFFF; border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; }
-
-  .scanner-modal { display: none; position: fixed; inset: 0; background: #000000; z-index: 50; flex-direction: column; }
-  .scanner-modal.active { display: flex; }
-  .scanner-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; color: #FFFFFF; background: rgba(0,0,0,0.8); z-index: 2; }
-  .scanner-view { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #native-video { width: 100%; height: 100%; object-fit: cover; display: none; }
-  #qr-reader { width: 100%; }
-  .scan-guide { position: absolute; width: 260px; height: 150px; border: 2px solid #E30613; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none; }
-  .scanner-hint { position: absolute; bottom: 32px; left: 16px; right: 16px; text-align: center; color: #FFFFFF; font-size: 14px; background: rgba(0,0,0,0.65); padding: 10px; border-radius: 8px; }
-
-  .scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 30; }
-  .scrim.active { display: block; }
-  .drawer { position: fixed; top: 0; bottom: 0; left: 0; width: 290px; background: #FFFFFF; z-index: 40; transform: translateX(-100%); transition: transform 0.2s ease; display: flex; flex-direction: column; }
-  .drawer.active { transform: translateX(0); }
-  .drawer-head { height: 60px; background: #E00000; color: #FFFFFF; display: flex; align-items: center; padding: 0 12px; gap: 10px; font-size: 17px; font-weight: 700; }
-  .drawer-item { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid #E5E5E5; font-size: 14px; font-weight: 500; cursor: pointer; }
-
-  .toast { position: fixed; bottom: 150px; left: 50%; transform: translateX(-50%); background: #222222; color: #FFFFFF; padding: 10px 18px; border-radius: 20px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 60; }
-  .toast.show { opacity: 1; }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#000;font-family:Roboto,system-ui,-apple-system,sans-serif}
+#app{position:relative;display:flex;flex-direction:column;height:100dvh;max-width:480px;margin:0 auto;background:#fff;overflow:hidden}
+svg{display:block;fill:currentColor}
+.top{background:#000;padding-top:env(safe-area-inset-top)}
+.bar{position:relative;height:56px;display:flex;align-items:center;color:#fff}
+.ib{width:48px;height:48px;padding:12px;background:none;border:0;color:#fff;cursor:pointer}
+#btn_menu{margin-left:6px}#btn_compare{margin-left:auto;margin-right:6px}
+#store_title{position:absolute;left:60px;font-size:15px;font-weight:700;white-space:nowrap}
+#greeting_row{display:flex;align-items:center;padding:24px 24px 30px 20px;color:#fff}
+#greeting{flex:1;font-size:26px;font-weight:700}
+#greeting_icon{width:30px;height:30px}
+#content{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+.center .big{width:72px;height:72px;color:#c8c8c8}
+.center h1{margin:16px 0 0;font-size:24px;color:#222}
+.center p{margin:8px 0 0;font-size:15px;color:#777;white-space:pre-line}
+.page{flex:1;display:flex;flex-direction:column;background:#fff;min-height:0}
+.ph{display:flex;align-items:center;padding:14px 16px;background:#f5f5f5}
+.ph b{flex:1;font-size:18px;color:#111}
+.ph .del{color:#d32f2f;font-size:14px;font-weight:700;padding:6px 10px;cursor:pointer}
+.pad{padding:24px 20px}
+.cardx{background:#f8f8f8;padding:16px}
+.srow{display:flex;align-items:center;font-size:17px;font-weight:700;color:#111}
+.srow svg{width:24px;height:24px;color:#e30613;margin-right:12px}
+.mut{font-size:14px;color:#555;margin-top:12px}
+.mut2{font-size:14px;color:#777;margin-top:20px}
+textarea{flex:1;width:100%;border:0;outline:0;resize:none;font:16px Roboto,system-ui,sans-serif;color:#111;padding:16px}
+.scroll{flex:1;overflow:auto}
+.hrow{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #e5e5e5;cursor:pointer}
+.hrow .info{flex:1;padding-right:12px}
+.hrow .n{font-size:15px;color:#111}
+.hrow .e{font-size:13px;font-weight:700;color:#555;padding-top:4px}
+.copy{font-size:13px;font-weight:700;color:#111;background:#eee;padding:8px 12px}
+.res{padding:16px}
+.prod{border:1px solid #e5e5e5;border-radius:8px;padding:16px;box-shadow:0 1px 6px #0002}
+.prod .code{text-align:center;font-size:16px;font-weight:700;color:#111;border-top:1px solid #e5e5e5;margin-top:12px;padding:10px 0 4px;cursor:pointer}
+.go{display:block;text-align:center;background:#e30613;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px;border-radius:6px;margin-top:6px}
+.sm{display:block;width:100%;background:#f4f4f4;border:0;border-radius:6px;padding:11px;margin-top:10px;font-weight:700;font-size:14px;color:#e30613;cursor:pointer}
+#navline{height:1px;background:#ddd}
+#nav{display:flex;height:64px;background:#fff;padding-bottom:env(safe-area-inset-bottom);box-sizing:content-box}
+#nav div{flex:1;position:relative;display:flex;align-items:center;justify-content:center;color:#111;cursor:pointer}
+#nav svg{width:26px;height:26px}
+#nav .act{color:#e30613}
+#nav .act::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:#e30613}
+#fab{position:absolute;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:#333333f2;border:0;color:#fff;padding:15px;box-shadow:0 4px 10px #0005;cursor:pointer;z-index:5}
+#scrim{position:absolute;inset:0;background:#0009;z-index:12;display:none}
+#drawer{position:absolute;top:0;bottom:0;left:0;width:300px;max-width:100%;background:#fff;z-index:16;display:none;flex-direction:column;box-shadow:0 0 16px #0006}
+#dh{height:calc(61px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);background:#e00000;display:flex;align-items:center;color:#fff;box-shadow:0 2px 4px #0004}
+#dh .ib{width:40px;height:40px;padding:10px;margin-left:4px}
+#dh span{margin-left:10px;font-size:15.5px;font-weight:700}
+#dl{flex:1;overflow:auto;padding-top:9px}
+.di{display:flex;align-items:center;height:52px;padding:0 14.5px 0 14px;cursor:pointer;color:#111}
+.di svg{width:19px;height:19px;color:#000}
+.di span{flex:1;margin-left:17px;font-size:13.5px;font-weight:500}
+.di .ch{width:9.6px;height:16px;color:#777}
+.dv{height:1px;background:#cfcfcf;margin:0 15px}
+#modal{position:absolute;inset:0;background:#0008;z-index:30;display:none;align-items:center;justify-content:center;padding:24px}
+#modal .box{background:#fff;border-radius:4px;width:100%;padding:20px 20px 8px;box-shadow:0 6px 24px #0006}
+#modal h3{margin:0 0 12px;font-size:20px;font-weight:500}
+#modal input{width:100%;font-size:18px;text-align:center;border:0;border-bottom:2px solid #e30613;outline:0;padding:8px}
+#modal .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+#modal button{background:none;border:0;color:#e30613;font-weight:700;font-size:14px;padding:12px;cursor:pointer}
+#toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;white-space:nowrap}
+#cam{position:fixed;inset:0;background:#000;z-index:50;display:none}
+#cam video{width:100%;height:100%;object-fit:cover}
+#cam .fr{position:absolute;left:10%;right:10%;top:33%;height:20%;border:3px solid #e30613;border-radius:12px;box-shadow:0 0 0 999px #0006}
+#cam .m{position:absolute;bottom:90px;width:100%;text-align:center;color:#fff;font-size:14px}
+#cam button{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;background:#0009;color:#fff;border:0;border-radius:20px;padding:10px 16px;font-size:15px}
 </style>
 </head>
 <body>
-
-<div class="app">
-  <header class="header">
-    <div class="topbar">
-      <button class="icon-btn" onclick="toggleDrawer(true)" aria-label="Menú">
-        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-      </button>
-      <div class="store-title" id="storeTitle" onclick="openPage('store')">Mediamarkt Alicante - Alicante</div>
-      <button class="icon-btn" onclick="searchCode('0828132966571')" aria-label="Prueba">
-        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M5 7l-3 6h6l-3-6zm14 0l-3 6h6l-3-6z"/></svg>
-      </button>
+<div id="app">
+  <div class="top">
+    <div class="bar">
+      <button class="ib" id="btn_menu"><svg data-i="menu"></svg></button>
+      <div id="store_title">Mediamarkt Alicante - Alicante</div>
+      <button class="ib" id="btn_compare"><svg data-i="compare"></svg></button>
     </div>
-    <div class="greeting-row">
-      <div class="greeting-text" id="greetingText">Buenos días</div>
-      <div id="greetingIcon"></div>
-    </div>
-  </header>
-
-  <main class="content">
-    <section id="page-home" class="home-screen">
-      <svg width="72" height="72" fill="none" stroke="#C8C8C8" stroke-width="2" viewBox="0 0 24 24">
-        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
-      </svg>
-      <h2>Empieza a escanear</h2>
-      <p>Pulsa el botón y apunta al código de barras</p>
-    </section>
-
-    <section id="page-store" class="subpage">
-      <div class="sub-header"><span>Tienda seleccionada</span></div>
-      <div class="sub-body">
-        <div class="store-card">
-          <div class="store-card-row">
-            <svg width="24" height="24" fill="none" stroke="#E30613" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-            <span id="storeCardName">Mediamarkt Alicante - Alicante</span>
-          </div>
-          <p style="font-size:14px; color:#555; margin-top:12px;">Tienda activa para referencia rápida en tus consultas.</p>
-        </div>
-        <input type="text" id="storeInput" class="store-input" placeholder="Ej: MediaMarkt Alicante - Elche">
-        <button class="btn-primary" onclick="saveStore()">Guardar tienda</button>
-      </div>
-    </section>
-
-    <section id="page-history" class="subpage">
-      <div class="sub-header">
-        <span>Historial de escaneos</span>
-        <button class="btn-danger" onclick="clearHistory()">Borrar</button>
-      </div>
-      <div id="historyList" style="flex:1; overflow-y:auto;"></div>
-    </section>
-
-    <section id="page-notes" class="subpage">
-      <div class="sub-header">
-        <span>Notas</span>
-        <button class="btn-danger" onclick="clearNotes()">Borrar</button>
-      </div>
-      <div class="sub-body">
-        <textarea id="notesBox" class="notes-area" placeholder="Escribe aquí tus notas, códigos pendientes..."></textarea>
-      </div>
-    </section>
-
-    <section id="page-about" class="subpage">
-      <div class="sub-header"><span>Notas de la versión</span></div>
-      <div class="sub-body">
-        <p style="font-size:16px;">Exclusividad de Vicen (Informática) — Versión Web Multiplataforma (Android / iOS)</p>
-      </div>
-    </section>
-  </main>
-
-  <nav class="bottom-nav">
-    <button class="nav-item" id="nav-about" onclick="openPage('about')" aria-label="Versión">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-    </button>
-    <button class="nav-item" onclick="promptManualCode()" aria-label="Buscar código">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-    </button>
-    <button class="nav-item active" id="nav-home" onclick="openPage('home')" aria-label="Inicio">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-    </button>
-    <button class="nav-item" id="nav-notes" onclick="openPage('notes')" aria-label="Notas">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
-    </button>
-    <button class="nav-item" id="nav-history" onclick="openPage('history')" aria-label="Historial">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-    </button>
-  </nav>
+    <div id="greeting_row"><div id="greeting"></div><svg id="greeting_icon"></svg></div>
+  </div>
+  <div id="content"></div>
+  <div id="navline"></div>
+  <div id="nav">
+    <div id="nav_shield"><svg data-i="shield"></svg></div>
+    <div id="nav_search"><svg data-i="search"></svg></div>
+    <div id="nav_home" class="act"><svg data-i="home"></svg></div>
+    <div id="nav_user"><svg data-i="user"></svg></div>
+    <div id="nav_cart"><svg data-i="cart"></svg></div>
+  </div>
+  <button id="fab" aria-label="Escanear"><svg data-i="scan"></svg></button>
+  <div id="scrim"></div>
+  <div id="drawer"><div id="dh"><button class="ib" id="btn_close"><svg data-i="close"></svg></button><span>Ajustes</span></div><div id="dl"></div></div>
+  <div id="modal"><div class="box"><h3>Buscar por código</h3><input id="mi" type="text" inputmode="numeric" placeholder="Introduce el EAN o código"><div class="btns"><button id="mc">Cancelar</button><button id="mok">Buscar</button></div></div></div>
+  <div id="toast"></div>
 </div>
-
-<button class="fab" onclick="startScanner()" aria-label="Escanear">
-  <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-    <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
-  </svg>
-</button>
-
-<div class="scanner-modal" id="scannerModal">
-  <div class="scanner-top">
-    <span style="font-weight:700;">Apunta al código de barras</span>
-    <button class="icon-btn" style="color:#FFF;" onclick="stopScanner()">✕</button>
-  </div>
-  <div class="scanner-view">
-    <video id="native-video" playsinline muted></video>
-    <div id="qr-reader"></div>
-    <div class="scan-guide" id="scanGuide"></div>
-    <div class="scanner-hint">Compatible con EAN-13, EAN-8 y UPC-A</div>
-  </div>
-</div>
-
-<div class="scrim" id="scrim" onclick="toggleDrawer(false)"></div>
-<aside class="drawer" id="drawer">
-  <div class="drawer-head">
-    <button class="icon-btn" style="color:#FFF;" onclick="toggleDrawer(false)">✕</button>
-    <span>Ajustes</span>
-  </div>
-  <div class="drawer-item" onclick="toggleDrawer(false); openPage('store')"><span>Seleccionar tienda</span><span>›</span></div>
-  <div class="drawer-item" onclick="toggleDrawer(false); openPage('history')"><span>Historial de escaneos</span><span>›</span></div>
-  <div class="drawer-item" onclick="toggleDrawer(false); openPage('notes')"><span>Mis Notas</span><span>›</span></div>
-  <div class="drawer-item" onclick="toggleDrawer(false); openPage('about')"><span>Notas de la versión</span><span>›</span></div>
-</aside>
-
-<div class="toast" id="toast"></div>
+<div id="cam"><video id="video" playsinline muted></video><div class="fr"></div><div class="m">Apunta al código de barras</div><button id="camClose">Cerrar</button></div>
 
 <script>
-  const BASE_URL = "https://www.mediamarkt.es/es/search.html?query=";
-  let nativeStream = null;
-  let scanInterval = null;
-  let html5Scanner = null;
+const BASE='https://www.mediamarkt.es/es/search.html?query=';
+const VERSION='Exclusividad de Vicen (Informática)';
+const DEF_STORE='Mediamarkt Alicante - Alicante';
+const $=s=>document.querySelector(s);
+const P={"menu": {"vb": "0 0 24 24", "h": "<path d=\"M3,18h18v-2H3v2zM3,13h18v-2H3v2zM3,6v2h18V6H3z\" fill=\"currentColor\"/>"}, "close": {"vb": "0 0 24 24", "h": "<path d=\"M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z\" fill=\"currentColor\"/>"}, "compare": {"vb": "0 0 24 24", "h": "<path d=\"M2,5h20v1.8H2z\" fill=\"currentColor\"/><path d=\"M11.1,4h1.8v16h-1.8z\" fill=\"currentColor\"/><path d=\"M7,20h10v2H7z\" fill=\"currentColor\"/><path d=\"M1,13H8A3.5,3.5 0 0 1 1,13z\" fill=\"currentColor\"/><path d=\"M16,13H23A3.5,3.5 0 0 1 16,13z\" fill=\"currentColor\"/><path d=\"M4.5,6.5L1.2,13M4.5,6.5L7.8,13M19.5,6.5L16.2,13M19.5,6.5L22.8,13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\"/>"}, "home": {"vb": "0 0 24 24", "h": "<g transform=\"translate(12 12) scale(0.84 0.84) translate(-12 -12)\"><path d=\"M12,2.5L24,11.3H21.5L12,5L2.9,11.3H0Z\" fill=\"currentColor\"/><path d=\"M12,7.2L20.5,12.7V21.4H14.1V16.5H10.1V21.4H3.7V12.7Z\" fill=\"currentColor\"/></g>"}, "shield": {"vb": "0 0 24 24", "h": "<path d=\"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z\" fill=\"currentColor\"/>"}, "user": {"vb": "0 0 24 24", "h": "<path d=\"M5.62,8.29a3.62,3.62 0 1,0 7.24,0a3.62,3.62 0 1,0 -7.24,0z\" fill=\"currentColor\"/><path d=\"M5,13.8H13.5Q14,13.8 14.2,14.2L16.4,18.2Q16.9,19.3 15.7,19.3H2.8Q1.6,19.3 2.1,18.2L4.3,14.2Q4.5,13.8 5,13.8Z\" fill=\"currentColor\"/><path d=\"M15.8,10.97H20.96M18.38,8.4V13.55\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.06\" stroke-linecap=\"round\"/>"}, "cart": {"vb": "0 0 24 24", "h": "<path d=\"M7,18c-1.1,0 -1.99,0.9 -1.99,2S5.9,22 7,22s2,-0.9 2,-2 -0.9,-2 -2,-2zM1,2v2h2l3.6,7.59 -1.35,2.45c-0.16,0.28 -0.25,0.61 -0.25,0.96 0,1.1 0.9,2 2,2h12v-2H7.42c-0.14,0 -0.25,-0.11 -0.25,-0.25l0.03,-0.12 0.9,-1.63h7.45c0.75,0 1.41,-0.41 1.75,-1.03l3.58,-6.49c0.08,-0.14 0.12,-0.31 0.12,-0.48 0,-0.55 -0.45,-1 -1,-1H5.21l-0.94,-2H1zM17,18c-1.1,0 -1.99,0.9 -1.99,2s0.89,2 1.99,2 2,-0.9 2,-2 -0.9,-2 -2,-2z\" fill=\"currentColor\"/>"}, "sun": {"vb": "0 0 24 24", "h": "<path d=\"M12,7.5A4.5,4.5 0 1,1 7.5,12A4.5,4.5 0 0,1 12,7.5Z\" fill=\"#FFB300\"/><path d=\"M12,2a1,1 0 0,1 1,1v1.5a1,1 0 0,1 -2,0V3A1,1 0 0,1 12,2ZM12,18.5a1,1 0 0,1 1,1V21a1,1 0 0,1 -2,0v-1.5A1,1 0 0,1 12,18.5ZM4.93,4.93a1,1 0 0,1 1.41,0l1.06,1.06a1,1 0 0,1 -1.41,1.41L4.93,6.34A1,1 0 0,1 4.93,4.93ZM16.6,16.6a1,1 0 0,1 1.41,0l1.06,1.06a1,1 0 0,1 -1.41,1.41l-1.06,-1.06A1,1 0 0,1 16.6,16.6ZM2,12a1,1 0 0,1 1,-1h1.5a1,1 0 0,1 0,2H3A1,1 0 0,1 2,12ZM18.5,12a1,1 0 0,1 1,-1H21a1,1 0 0,1 0,2h-1.5A1,1 0 0,1 18.5,12ZM4.93,19.07a1,1 0 0,1 0,-1.41l1.06,-1.06a1,1 0 0,1 1.41,1.41l-1.06,1.06A1,1 0 0,1 4.93,19.07ZM16.6,7.4a1,1 0 0,1 0,-1.41l1.06,-1.06a1,1 0 0,1 1.41,1.41l-1.06,1.06A1,1 0 0,1 16.6,7.4Z\" fill=\"#FFB300\"/>"}, "moon": {"vb": "0 0 24 24", "h": "<path d=\"M12.3,3.1C7.6,3.4 4,7.3 4,12c0,5 4,9 9,9c4.4,0 8,-3.1 8.8,-7.3c0.1,-0.4 -0.3,-0.7 -0.7,-0.5c-1.1,0.5 -2.3,0.8 -3.6,0.8c-4.7,0 -8.5,-3.8 -8.5,-8.5c0,-0.7 0.1,-1.3 0.2,-1.9C13.3,3.3 12.8,3.1 12.3,3.1z\" fill=\"#8C68FF\"/><path d=\"M17.5,3.5L18.3,5.7L20.5,6.5L18.3,7.3L17.5,9.5L16.7,7.3L14.5,6.5L16.7,5.7Z\" fill=\"#8C68FF\"/><path d=\"M20.2,9.5L20.6,10.6L21.7,11L20.6,11.4L20.2,12.5L19.8,11.4L18.7,11L19.8,10.6Z\" fill=\"#8C68FF\"/>"}, "scan": {"vb": "0 0 24 24", "h": "<path d=\"M3,3h6v2H5v4H3V3zM15,3h6v6h-2V5h-4V3zM3,15h2v4h4v2H3v-6zM19,15h2v6h-6v-2h4v-4z\" fill=\"currentColor\"/>"}, "search": {"vb": "0 0 24 24", "h": "<path d=\"M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z\" fill=\"currentColor\"/>"}, "store": {"vb": "0 0 24 24", "h": "<path d=\"M4.6,3H19.4L21,8.2A2.25,2.25 0 0 1 16.5,8.2A2.25,2.25 0 0 1 12,8.2A2.25,2.25 0 0 1 7.5,8.2A2.25,2.25 0 0 1 3,8.2Z\" fill=\"currentColor\"/><path d=\"M5,12.5V20H10.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17,13.2a3.3,3.3 0 0 1 3.3,3.3c0,2.4 -3.3,5.8 -3.3,5.8s-3.3,-3.4 -3.3,-5.8a3.3,3.3 0 0 1 3.3,-3.3zM17,15.1a1.4,1.4 0 1 0 0.01,0z\" fill=\"currentColor\" fill-rule=\"evenodd\"/>"}, "history": {"vb": "0 0 24 24", "h": "<path d=\"M6.2,8.4A8,8 0 1 1 6,16M13,7.8V12.6H16.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2.4,6.4L8.4,6.8L5,11.4Z\" fill=\"currentColor\"/>"}, "info": {"vb": "0 0 24 24", "h": "<path d=\"M3,12a9,9 0 1 0 18,0a9,9 0 1 0 -18,0M12,11V17M12,7.6V7.61\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>"}, "del": {"vb": "0 0 24 24", "h": "<path d=\"M8.2,5L9.3,2.9Q9.5,2.5 10,2.5H14Q14.5,2.5 14.7,2.9L15.8,5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M3.6,5.9H20.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"/><path d=\"M4.7,6.9H19.4V19.9Q19.4,22.2 17.1,22.2H7Q4.7,22.2 4.7,19.9ZM8,8.7H9.4V19.1H8ZM11.35,8.7H12.75V19.1H11.35ZM14.65,8.7H16.05V19.1H14.65Z\" fill=\"currentColor\" fill-rule=\"evenodd\"/>"}, "lang": {"vb": "0 0 24 24", "h": "<path d=\"M7.9,15.6L12.15,3.8L16.4,15.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.3\" stroke-linejoin=\"miter\"/><path d=\"M9.2,12.2H15.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M4.7,20.7H19.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>"}, "pub": {"vb": "0 0 24 24", "h": "<path d=\"M4,9V5.5H20V9M12,20V9.5M7.5,14L12,9.5L16.5,14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"}, "refresh": {"vb": "0 0 24 24", "h": "<path d=\"M5,12A7,7 0 0 1 17.9,8.2M18.5,4V8.5H14M19,12A7,7 0 0 1 6.1,15.8M5.5,20V15.5H10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"}, "chev": {"vb": "0 0 12 20", "h": "<path d=\"M2,1.5L0,3.5L6.5,10L0,16.5L2,18.5L10,10Z\" fill=\"currentColor\"/>"}};
+const svg=(k,c)=>`<svg viewBox="${P[k].vb}"${c?` class="${c}"`:''}>${P[k].h}</svg>`;
+const fill=(el,k)=>{el.setAttribute('viewBox',P[k].vb);el.innerHTML=P[k].h};
+const ls={g(k,d=''){try{return localStorage.getItem('myean_'+k)??d}catch(e){return d}},s(k,v){try{localStorage.setItem('myean_'+k,v)}catch(e){}},r(k){try{localStorage.removeItem('myean_'+k)}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const label=c=>c.length<8?'Art.':'EAN';
+function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,1800)}
+function copy(t,l){const done=()=>toast(l+' copiado: '+t);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(done).catch(()=>{const i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove();done()})}
 
-  function initGreeting() {
-    const h = new Date().getHours();
-    const textEl = document.getElementById("greetingText");
-    const iconEl = document.getElementById("greetingIcon");
-    const sunSvg = `<svg width="30" height="30" viewBox="0 0 24 24" fill="#FFA726"><circle cx="12" cy="12" r="5"/><path stroke="#FFA726" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
-    const moonSvg = `<svg width="30" height="30" viewBox="0 0 24 24" fill="#9C6ADE"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+function cleanStoreName(raw){
+  const c=raw.replace(/(cambiar|seleccionar|selecciona)\s*(de\s*)?tienda.*/i,'').trim();
+  if(!c)return DEF_STORE;
+  return c.toLowerCase().startsWith('mediamarkt')?c:'Mediamarkt '+c;
+}
+const store=cleanStoreName(ls.g('store_name',DEF_STORE));ls.s('store_name',store);
+$('#store_title').textContent=store;
 
-    if (h >= 6 && h <= 12) {
-      textEl.textContent = "Buenos días";
-      iconEl.innerHTML = sunSvg;
-    } else if (h >= 13 && h <= 20) {
-      textEl.textContent = "Buenas tardes";
-      iconEl.innerHTML = sunSvg;
-    } else {
-      textEl.textContent = "Buenas noches";
-      iconEl.innerHTML = moonSvg;
-    }
+/* Saludo */
+(function(){const h=new Date().getHours();let t,i;
+ if(h>=6&&h<=12){t='Buenos días';i='sun'}else if(h>=13&&h<=20){t='Buenas tardes';i='sun'}else{t='Buenas noches';i='moon'}
+ $('#greeting').textContent=t;fill($('#greeting_icon'),i)})();
+
+document.querySelectorAll('svg[data-i]').forEach(e=>fill(e,e.dataset.i));
+/* Vistas */
+const content=$('#content');
+let view='home';
+function setNavActive(v){document.querySelectorAll('#nav div').forEach(d=>d.classList.remove('act'));if(v==='home')$('#nav_home').classList.add('act')}
+function show(v,html,bind){
+  view=v;content.innerHTML=html;$('#greeting_row').style.display=v==='home'?'flex':'none';
+  setNavActive(v);$('#fab').style.display='block';if(bind)bind();
+  if(v!=='home'&&!show.pushed){history.pushState({s:1},'');show.pushed=true}
+}
+function home(){
+  show('home',`<div class="center">${svg('scan','big')}<h1>Empieza a escanear</h1><p>Pulsa el botón y apunta al código de barras</p></div>`);
+}
+function pageHeader(t,extra=''){return `<div class="ph"><b>${t}</b>${extra}</div>`}
+
+function showStoreInfo(){
+  const cur=cleanStoreName(ls.g('store_name',DEF_STORE));
+  show('sub',`<div class="page">${pageHeader('Tienda seleccionada')}<div class="pad"><div class="cardx"><div class="srow">${svg('store')}<span>${esc(cur)}</span></div><div class="mut">Esta es la tienda activa para consultar disponibilidad y recogida en tienda al escanear artículos.</div></div><div class="mut2">Para cambiar de tienda, escanea un producto, pulsa en "Cambiar tienda" dentro de su ficha y elige tu centro. La cabecera se actualizará automáticamente.</div><button class="sm" id="chg" style="margin-top:20px">Cambiar nombre de tienda</button></div></div>`,()=>{
+    $('#chg').onclick=()=>{const n=prompt('Nombre de tu tienda MediaMarkt:',cur);if(n){const f=cleanStoreName(n);ls.s('store_name',f);$('#store_title').textContent=f;showStoreInfo()}};
+  });
+}
+function about(){
+  show('sub',`<div class="page">${pageHeader('Notas de la versión')}<div class="pad" style="font-size:16px;color:#222">${esc(VERSION)}</div></div>`);
+}
+function openNotes(){
+  show('sub',`<div class="page">${pageHeader('Notas','<span class="del" id="nclr">Borrar</span>')}<textarea id="nt" placeholder="Escribe aquí tus notas, códigos pendientes..."></textarea></div>`,()=>{
+    const t=$('#nt');t.value=ls.g('notes','');t.oninput=()=>ls.s('notes',t.value);
+    $('#nclr').onclick=()=>{t.value='';ls.r('notes');toast('Notas borradas')};
+  });
+}
+function showNoResults(code){
+  show('sub',`<div class="center">${svg('search','big')}<h1>Sin resultados</h1><p>Este artículo solo está disponible en tienda o no hay existencias.\n\nRevisa si el código es erróneo.</p>${code?`<p style="font-weight:700;color:#111;font-size:16px;margin-top:18px">${label(code)}: ${esc(code)}</p>`:''}</div>`);
+}
+function saveHistory(code){
+  let l=ls.g('hist','').split('\n').filter(x=>x.trim()&&!x.endsWith('|'+code));
+  l.unshift(new Date().toLocaleString('es-ES')+'|'+code);
+  ls.s('hist',l.slice(0,20).join('\n'));
+}
+function showHistory(){
+  const list=ls.g('hist','').split('\n').filter(x=>x.trim().includes('|'));
+  let body;
+  if(!list.length)body='<div style="text-align:center;color:#777;font-size:16px;padding-top:48px">Aún no hay productos escaneados</div>';
+  else body='<div class="scroll">'+list.map((x,i)=>{const [d,c]=x.split('|');return `<div class="hrow" data-c="${esc(c)}"><div class="info"><div class="n">${esc(d)}</div><div class="e">${label(c)}: ${esc(c)}</div></div><div class="copy" data-copy="${esc(c)}">Copiar</div></div>`}).join('')+'</div>';
+  show('sub',`<div class="page">${pageHeader('Historial de escaneos',list.length?'<span class="del" id="hclr">Borrar</span>':'')}${body}</div>`,()=>{
+    document.querySelectorAll('.hrow').forEach(r=>r.onclick=e=>{if(e.target.dataset.copy){copy(e.target.dataset.copy,label(e.target.dataset.copy));return}result(r.dataset.c,false)});
+    const b=$('#hclr');if(b)b.onclick=()=>{ls.r('hist');toast('Historial borrado');home()};
+  });
+}
+/* Resultado: la web de MediaMarkt no se puede incrustar, se abre aparte */
+function result(code,save=true){
+  if(save)saveHistory(code);
+  const url=BASE+encodeURIComponent(code);
+  show('web',`<div class="res"><div class="prod"><div style="font-size:13px;color:#777">Búsqueda en MediaMarkt</div><div style="font-size:18px;font-weight:700;color:#111;margin-top:4px">${label(code)}: ${esc(code)}</div><div class="code" id="cp">${label(code)}: ${esc(code)}  ⧉</div></div><a class="go" href="${url}" target="_blank" rel="noopener" style="margin-top:14px">Ver en MediaMarkt  ›</a><button class="sm" id="nores">¿Sin resultados?</button></div>`,()=>{
+    $('#cp').onclick=()=>copy(code,label(code));$('#nores').onclick=()=>showNoResults(code);
+  });
+  try{window.open(url,'_blank','noopener')}catch(e){}
+}
+
+/* Búsqueda por código (diálogo) */
+function searchByNumber(){
+  const m=$('#modal'),i=$('#mi');m.style.display='flex';i.value='';setTimeout(()=>i.focus(),50);
+  const go=()=>{const v=i.value.trim();m.style.display='none';if(v)result(v)};
+  $('#mok').onclick=go;$('#mc').onclick=()=>m.style.display='none';
+  i.onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+/* Cajón */
+let drawerOpen=false;
+const items=[
+ ['store','Seleccionar tienda',showStoreInfo],['history','Checkout Orders',showHistory],['info','Mi Perfil',openNotes],
+ ['del','Limpiar cesta'],['del','Borrar comparación'],['lang','Cambiar idioma'],
+ ['pub','Notas de la versión',about],['refresh','Recargar',()=>{if(view==='web')result(ls.g('hist','').split('\n')[0].split('|')[1]||'',false)}]
+];
+$('#dl').innerHTML=items.map((it,n)=>`<div class="di" data-n="${n}">${svg(it[0])}<span>${it[1]}</span>${svg('chev','ch')}</div><div class="dv"></div>`).join('');
+document.querySelectorAll('.di').forEach(r=>r.onclick=()=>{const a=items[r.dataset.n][2];closeDrawer();if(a)a()});
+function openDrawer(){drawerOpen=true;$('#scrim').style.display='block';const d=$('#drawer');d.style.display='flex';d.style.transform='translateX(-100%)';d.style.transition='none';requestAnimationFrame(()=>{d.style.transition='transform .2s';d.style.transform='none'})}
+function closeDrawer(){if(!drawerOpen)return;drawerOpen=false;const d=$('#drawer');d.style.transform='translateX(-100%)';setTimeout(()=>{d.style.display='none';$('#scrim').style.display='none'},200)}
+$('#btn_menu').onclick=openDrawer;$('#btn_close').onclick=closeDrawer;$('#scrim').onclick=closeDrawer;
+
+/* Barra inferior y cabecera */
+$('#nav_shield').onclick=about;
+$('#nav_search').onclick=searchByNumber;
+$('#nav_home').onclick=home;
+$('#nav_user').onclick=openNotes;
+$('#btn_compare').onclick=()=>result('0828132966571',false);
+
+/* Escáner */
+let stream=null,timer=null,zx=null;
+function loadZX(){return new Promise((ok,ko)=>{if(window.ZXing)return ok();const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';t.onload=ok;t.onerror=ko;document.head.appendChild(t)})}
+function found(c){stopScan();if(navigator.vibrate)navigator.vibrate(60);result(c)}
+async function scan(){
+  if('BarcodeDetector' in window){
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})}catch(e){toast('No se pudo escanear');return}
+    const v=$('#video');v.srcObject=stream;await v.play();$('#cam').style.display='block';
+    const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a']});
+    timer=setInterval(async()=>{try{const r=await det.detect(v);if(r.length)found(r[0].rawValue)}catch(e){}},250);
+    return;
   }
+  /* Alternativa para iPhone/Safari: librería ZXing */
+  toast('Cargando escáner...');
+  try{await loadZX()}catch(e){toast('No se pudo cargar el escáner');return searchByNumber()}
+  $('#cam').style.display='block';
+  try{
+    const Z=window.ZXing,h=new Map();
+    h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A]);
+    h.set(Z.DecodeHintType.TRY_HARDER,true);
+    zx=new Z.BrowserMultiFormatReader(h);
+    await zx.decodeFromConstraints({video:{facingMode:{ideal:'environment'}}},$('#video'),r=>{if(r)found(r.getText())});
+  }catch(e){stopScan();toast('No se pudo abrir la cámara')}
+}
+function stopScan(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(zx){try{zx.reset()}catch(e){}zx=null}$('#cam').style.display='none'}
+$('#fab').onclick=scan;$('#camClose').onclick=stopScan;
 
-  function openPage(name) {
-    document.getElementById("page-home").style.display = name === "home" ? "flex" : "none";
-    ["store", "history", "notes", "about"].forEach(p => {
-      document.getElementById("page-" + p).classList.toggle("active", p === name);
-    });
-    document.querySelectorAll(".nav-item").forEach(btn => btn.classList.remove("active"));
-    const activeBtn = document.getElementById("nav-" + name);
-    if (activeBtn) activeBtn.classList.add("active");
-    if (name === "history") renderHistory();
-  }
+/* Botón atrás */
+window.addEventListener('popstate',()=>{show.pushed=false;if(drawerOpen)closeDrawer();else if($('#modal').style.display==='flex')$('#modal').style.display='none';else if($('#cam').style.display==='block')stopScan();else home()});
 
-  function toggleDrawer(open) {
-    document.getElementById("drawer").classList.toggle("active", open);
-    document.getElementById("scrim").classList.toggle("active", open);
-  }
-
-  function showToast(msg) {
-    const t = document.getElementById("toast");
-    t.textContent = msg;
-    t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 2000);
-  }
-
-  function loadStore() {
-    const saved = localStorage.getItem("myean_store") || "Mediamarkt Alicante - Alicante";
-    document.getElementById("storeTitle").textContent = saved;
-    document.getElementById("storeCardName").textContent = saved;
-  }
-
-  function saveStore() {
-    let val = document.getElementById("storeInput").value.trim();
-    if (!val) return;
-    if (!val.toLowerCase().startsWith("mediamarkt")) val = "Mediamarkt " + val;
-    localStorage.setItem("myean_store", val);
-    document.getElementById("storeInput").value = "";
-    loadStore();
-    showToast("Tienda actualizada");
-  }
-
-  const notesBox = document.getElementById("notesBox");
-  notesBox.value = localStorage.getItem("myean_notes") || "";
-  notesBox.addEventListener("input", () => localStorage.setItem("myean_notes", notesBox.value));
-  function clearNotes() {
-    notesBox.value = "";
-    localStorage.removeItem("myean_notes");
-    showToast("Notas borradas");
-  }
-
-  function saveHistory(code) {
-    let list = JSON.parse(localStorage.getItem("myean_hist") || "[]");
-    list = list.filter(item => item.code !== code);
-    list.unshift({ code, date: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
-    localStorage.setItem("myean_hist", JSON.stringify(list.slice(0, 25)));
-  }
-
-  function renderHistory() {
-    const list = JSON.parse(localStorage.getItem("myean_hist") || "[]");
-    const container = document.getElementById("historyList");
-    if (!list.length) {
-      container.innerHTML = `<p style="text-align:center; color:#777; margin-top:48px;">Aún no hay productos escaneados</p>`;
-      return;
-    }
-    container.innerHTML = list.map(item => {
-      const label = item.code.length < 8 ? "Art." : "EAN";
-      return `
-        <div class="hist-item">
-          <div class="hist-info" onclick="searchCode('${item.code}')">
-            <div class="hist-code">${label}: ${item.code}</div>
-            <div class="hist-date">Escaneado a las ${item.date} · Toca para abrir</div>
-          </div>
-          <button class="btn-copy" onclick="copyCode('${item.code}')">Copiar</button>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function clearHistory() {
-    localStorage.removeItem("myean_hist");
-    renderHistory();
-    showToast("Historial borrado");
-  }
-
-  function copyCode(code) {
-    navigator.clipboard?.writeText(code);
-    showToast("Copiado: " + code);
-  }
-
-  function searchCode(raw) {
-    const code = (raw || "").replace(/[^0-9A-Za-z-]/g, "").trim();
-    if (!code) return;
-    saveHistory(code);
-    window.open(BASE_URL + encodeURIComponent(code), "_blank");
-  }
-
-  function promptManualCode() {
-    const code = prompt("Introduce el EAN o código de artículo:");
-    if (code) searchCode(code);
-  }
-
-  async function startScanner() {
-    const modal = document.getElementById("scannerModal");
-    modal.classList.add("active");
-
-    if ("BarcodeDetector" in window) {
-      try {
-        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] });
-        const video = document.getElementById("native-video");
-        document.getElementById("qr-reader").style.display = "none";
-        document.getElementById("scanGuide").style.display = "block";
-        video.style.display = "block";
-
-        nativeStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false
-        });
-        video.srcObject = nativeStream;
-        await video.play();
-
-        scanInterval = setInterval(async () => {
-          if (video.readyState === video.HAVE_ENOUGH_DATA) {
-            const barcodes = await detector.detect(video);
-            if (barcodes.length > 0) {
-              const code = barcodes[0].rawValue;
-              stopScanner();
-              searchCode(code);
-            }
-          }
-        }, 200);
-        return;
-      } catch (e) {}
-    }
-
-    document.getElementById("native-video").style.display = "none";
-    document.getElementById("scanGuide").style.display = "none";
-    document.getElementById("qr-reader").style.display = "block";
-
-    html5Scanner = new Html5Qrcode("qr-reader");
-    html5Scanner.start(
-      { facingMode: "environment" },
-      { fps: 12, qrbox: { width: 260, height: 140 } },
-      (decodedText) => {
-        stopScanner();
-        searchCode(decodedText);
-      }
-    ).catch(() => {
-      stopScanner();
-      alert("No se pudo acceder a la cámara. Asegúrate de abrir la web mediante HTTPS y conceder permisos.");
-    });
-  }
-
-  function stopScanner() {
-    document.getElementById("scannerModal").classList.remove("active");
-    if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
-    if (nativeStream) { nativeStream.getTracks().forEach(t => t.stop()); nativeStream = null; }
-    if (html5Scanner) {
-      html5Scanner.stop().catch(() => {}).finally(() => { html5Scanner = null; });
-    }
-  }
-
-  initGreeting();
-  loadStore();
-</script>
+home();
+</script> 
 </body>
 </html>
